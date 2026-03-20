@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TokenForge — Multi-Chain ERC-20</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Bebas+Neue&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@walletconnect/web3-provider@1.8.0/dist/umd/index.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+/* ── DARK THEME ── */
+:root,[data-theme="dark"]{
+  --bg:#0d1117;
+  --s1:#161b22;
+  --s2:#1c2330;
+  --s3:#21293a;
+  --b1:#2d3748;
+  --b2:#3a4a60;
+  --b3:#4a5c78;
+  --text:#e6edf3;
+  --text2:#c9d1d9;
+  --muted:#8b949e;
+  --dim:#3d4f62;
+  --amber:#f0a500;
+  --amber2:#f5c842;
+  --green:#3fb950;
+  --red:#f85149;
+  --blue:#58a6ff;
+  --cyan:#39c5cf;
+  --purple:#bc8cff;
+  --code:#0a0e14;
+  --code-txt:#adbac7;
+  --shadow:0 4px 24px rgba(0,0,0,.45);
+  --font:'JetBrains Mono',monospace;
+  --display:'Bebas Neue',sans-serif;
+}
+
+/* ── LIGHT THEME ── */
+[data-theme="light"]{
+  --bg:#f6f8fa;
+  --s1:#ffffff;
+  --s2:#f0f4f8;
+  --s3:#e8eef5;
+  --b1:#d0d7de;
+  --b2:#b0bac4;
+  --b3:#8a96a2;
+  --text:#1a2332;
+  --text2:#364556;
+  --muted:#57606a;
+  --dim:#c8d4e0;
+  --amber:#c87000;
+  --amber2:#a05a00;
+  --green:#1a7f37;
+  --red:#cf222e;
+  --blue:#0969da;
+  --cyan:#0a7488;
+  --purple:#6639ba;
+  --code:#1e2a3a;
+  --code-txt:#adbac7;
+  --shadow:0 2px 12px rgba(0,0,0,.12);
+  --font:'JetBrains Mono',monospace;
+  --display:'Bebas Neue',sans-serif;
+}
+
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;overflow-x:hidden;transition:background .25s,color .25s}
+
+/* grid bg */
+.grid-bg{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(var(--b1) 1px,transparent 1px),linear-gradient(90deg,var(--b1) 1px,transparent 1px);
+  background-size:40px 40px;opacity:.18;transition:opacity .25s}
+[data-theme="light"] .grid-bg{opacity:.35}
+
+.glow{position:fixed;width:800px;height:350px;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(240,165,0,.07) 0%,transparent 70%);
+  top:-120px;left:50%;transform:translateX(-50%);pointer-events:none;z-index:0}
+
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+
+/* ── HEADER ── */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;animation:fadeDown .4s ease both;flex-wrap:wrap;gap:12px}
+.brand{display:flex;align-items:center;gap:14px}
+.brand-icon{width:44px;height:44px;border:2px solid var(--amber);display:flex;align-items:center;justify-content:center;font-family:var(--display);font-size:22px;color:var(--amber);position:relative;flex-shrink:0}
+.brand-icon::before{content:'';position:absolute;inset:-5px;border:1px solid rgba(240,165,0,.2)}
+.brand-name{font-family:var(--display);font-size:27px;letter-spacing:3px;color:var(--text);line-height:1}
+.brand-name em{color:var(--amber);font-style:normal}
+.brand-sub{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:3px}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* theme toggle */
+.theme-btn{display:flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--b2);background:var(--s2);color:var(--text2);font-family:var(--font);font-size:11px;letter-spacing:.8px;cursor:pointer;transition:all .2s;text-transform:uppercase;user-select:none}
+.theme-btn:hover{border-color:var(--amber);color:var(--text)}
+.theme-icon{font-size:13px}
+
+/* wallet btn */
+.wallet-btn{display:flex;align-items:center;gap:8px;padding:7px 16px;border:1px solid var(--amber);background:rgba(240,165,0,.08);color:var(--amber);font-family:var(--font);font-size:11px;letter-spacing:.8px;cursor:pointer;transition:all .2s;text-transform:uppercase;font-weight:600}
+.wallet-btn:hover{background:rgba(240,165,0,.16)}
+.wallet-btn.connected{border-color:var(--green);color:var(--green);background:rgba(63,185,80,.08)}
+.wdot{width:8px;height:8px;border-radius:50%;background:var(--amber);animation:blink 2s ease-in-out infinite;flex-shrink:0}
+.wdot.on{background:var(--green)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── STEPS ── */
+.steps{display:flex;align-items:center;margin-bottom:24px;animation:fadeUp .4s ease .1s both;overflow-x:auto;gap:8px;padding-bottom:4px}
+.step{display:flex;align-items:center;gap:7px;padding:8px 16px;border:1px solid var(--b1);font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);white-space:nowrap;flex-shrink:0;transition:all .25s}
+.step.active{border-color:var(--amber);color:var(--amber);background:rgba(240,165,0,.07)}
+.step.done{border-color:var(--green);color:var(--green);background:rgba(63,185,80,.07)}
+.snum{width:18px;height:18px;border:1px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:9px;flex-shrink:0}
+
+/* ── LAYOUT ── */
+.main{display:grid;grid-template-columns:1fr 448px;gap:18px;align-items:start}
+@media(max-width:940px){.main{grid-template-columns:1fr}}
+
+/* ── PANELS ── */
+.panel{background:var(--s1);border:1px solid var(--b1);overflow:hidden;box-shadow:var(--shadow);transition:background .25s,border-color .25s}
+.panel+.panel{margin-top:16px}
+.ph{padding:12px 18px;border-bottom:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;background:var(--s2);transition:background .25s}
+.pt{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--amber);display:flex;align-items:center;gap:6px;font-weight:700}
+.pt::before{content:'//';color:var(--muted);font-weight:400}
+.ph-info{font-size:10px;color:var(--muted);letter-spacing:.5px}
+.pb{padding:18px}
+
+/* ── NETWORK ── */
+.net-search{width:100%;background:var(--bg);border:1px solid var(--b1);padding:9px 14px;color:var(--text);font-family:var(--font);font-size:12px;outline:none;margin-bottom:12px;transition:border-color .2s,background .25s,color .25s}
+.net-search:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(240,165,0,.1)}
+.net-search::placeholder{color:var(--muted)}
+.net-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;max-height:330px;overflow-y:auto;padding-right:2px}
+.nc{padding:10px 12px;border:1px solid var(--b1);cursor:pointer;transition:all .18s;display:flex;align-items:center;gap:9px;position:relative;background:var(--s1)}
+.nc:hover{border-color:var(--amber);background:var(--s2)}
+.nc.sel{border-color:var(--amber);background:rgba(240,165,0,.07)}
+.nc.sel::after{content:'✓';position:absolute;top:5px;right:7px;font-size:9px;color:var(--amber);font-weight:700}
+.ni{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:1px solid var(--b2);flex-shrink:0;background:var(--s2)}
+.nname{font-size:11px;font-weight:600;color:var(--text)}
+.ncid{font-size:9px;color:var(--muted);margin-top:1px;letter-spacing:.5px}
+.nt{font-size:8px;padding:2px 6px;display:inline-block;letter-spacing:.8px;text-transform:uppercase;margin-top:3px;font-weight:700;border-radius:2px}
+.nt.mainnet{background:rgba(63,185,80,.12);color:var(--green);border:1px solid rgba(63,185,80,.3)}
+.nt.testnet{background:rgba(240,165,0,.12);color:var(--amber);border:1px solid rgba(240,165,0,.3)}
+.nt.l2{background:rgba(88,166,255,.12);color:var(--blue);border:1px solid rgba(88,166,255,.3)}
+
+/* ── FORM ── */
+.fs{margin-bottom:22px}
+.fst{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--amber);font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--b1);display:flex;align-items:center;gap:6px}
+.fst-num{color:var(--muted);font-weight:400}
+.fr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.fr.s{grid-template-columns:1fr}
+.fg{display:flex;flex-direction:column;gap:5px}
+.fl{font-size:10px;color:var(--text2);letter-spacing:1px;text-transform:uppercase;font-weight:600}
+.fi{background:var(--bg);border:1px solid var(--b1);padding:9px 13px;color:var(--text);font-family:var(--font);font-size:12px;outline:none;transition:border-color .2s,box-shadow .2s,background .25s,color .25s;width:100%}
+.fi:focus{border-color:var(--amber);box-shadow:0 0 0 3px rgba(240,165,0,.1)}
+.fi::placeholder{color:var(--muted)}
+select.fi option{background:var(--s2);color:var(--text)}
+.hint{font-size:10px;color:var(--muted);margin-top:3px}
+.req{color:var(--red)}
+
+/* IPFS */
+.ipfs-row{display:flex;gap:10px;align-items:center}
+.ithumb{width:46px;height:46px;border:1px solid var(--b1);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;overflow:hidden;background:var(--s2);border-radius:4px}
+.ipfs-w{flex:1;position:relative}
+.ibadge{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:9px;padding:2px 8px;letter-spacing:.8px;text-transform:uppercase;font-weight:700}
+.ibadge.v{color:var(--green);border:1px solid rgba(63,185,80,.4);background:rgba(63,185,80,.08)}
+.ibadge.x{color:var(--red);border:1px solid rgba(248,81,73,.4);background:rgba(248,81,73,.08)}
+
+/* features */
+.feat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.ftog{padding:10px 13px;border:1px solid var(--b1);cursor:pointer;display:flex;align-items:center;gap:10px;transition:all .18s;user-select:none;background:var(--s1)}
+.ftog:hover{border-color:var(--b2);background:var(--s2)}
+.ftog.on{border-color:var(--green);background:rgba(63,185,80,.07)}
+.tdot{width:10px;height:10px;border:1.5px solid var(--muted);border-radius:50%;transition:all .2s;flex-shrink:0}
+.ftog.on .tdot{background:var(--green);border-color:var(--green);box-shadow:0 0 6px rgba(63,185,80,.5)}
+.fname{font-size:11px;font-weight:600;color:var(--text)}
+.fdesc{font-size:9px;color:var(--muted);margin-top:2px}
+
+/* ── RIGHT COLUMN ── */
+.out-panel{position:sticky;top:20px}
+.snet-bar{display:flex;align-items:center;gap:10px;padding:11px 16px;background:var(--s2);border:1px solid var(--b1);margin-bottom:12px;transition:background .25s}
+.snet-name{font-size:12px;font-weight:700;color:var(--text)}
+.snet-cid{margin-left:auto;font-size:10px;color:var(--muted)}
+
+/* TABS */
+.tab-bar{display:flex;border-bottom:1px solid var(--b1);background:var(--s2)}
+.tab{padding:10px 15px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;transition:all .18s;margin-bottom:-1px;font-weight:600}
+.tab:hover{color:var(--text2)}
+.tab.active{color:var(--amber);border-bottom-color:var(--amber)}
+
+/* CODE */
+.cblk{background:var(--code);padding:16px;font-size:10.5px;line-height:1.8;color:var(--code-txt);overflow-x:auto;max-height:380px;overflow-y:auto;white-space:pre;tab-size:2}
+.cblk::-webkit-scrollbar{width:3px;height:3px}
+.cblk::-webkit-scrollbar-thumb{background:var(--b3);border-radius:2px}
+.kw{color:#c792ea}.st{color:#c3e88d}.cm{color:#546e7a;font-style:italic}.nm{color:#f78c6c}.tp{color:#ffcb6b}
+
+/* ACTION BAR */
+.abar{display:flex;gap:7px;padding:12px 14px;border-top:1px solid var(--b1);background:var(--s2);flex-wrap:wrap;transition:background .25s}
+
+/* BUTTONS */
+.btn{padding:8px 16px;border:none;font-family:var(--font);font-size:11px;letter-spacing:.8px;cursor:pointer;transition:all .18s;text-transform:uppercase;display:inline-flex;align-items:center;gap:6px;font-weight:700}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.btn-amber{background:var(--amber);color:#fff}
+[data-theme="light"] .btn-amber{color:#1a0a00}
+.btn-amber:hover:not(:disabled){filter:brightness(1.1)}
+.btn-ghost{background:transparent;color:var(--text2);border:1px solid var(--b2)}
+.btn-ghost:hover:not(:disabled){color:var(--text);border-color:var(--b3);background:var(--s3)}
+.btn-green{background:rgba(63,185,80,.14);color:var(--green);border:1px solid rgba(63,185,80,.4)}
+.btn-green:hover:not(:disabled){background:rgba(63,185,80,.24)}
+.btn-blue{background:rgba(88,166,255,.12);color:var(--blue);border:1px solid rgba(88,166,255,.35)}
+.btn-blue:hover:not(:disabled){background:rgba(88,166,255,.22)}
+.btn-purple{background:rgba(188,140,255,.12);color:var(--purple);border:1px solid rgba(188,140,255,.35)}
+.btn-purple:hover:not(:disabled){background:rgba(188,140,255,.22)}
+.btn-cyan{background:rgba(57,197,207,.12);color:var(--cyan);border:1px solid rgba(57,197,207,.35)}
+.btn-cyan:hover:not(:disabled){background:rgba(57,197,207,.22)}
+
+/* DEPLOY PANEL */
+.deploy-panel{margin-top:14px;border:1px solid var(--b1);background:var(--s1);box-shadow:var(--shadow);transition:background .25s}
+.deploy-ph{padding:12px 16px;border-bottom:1px solid var(--b1);background:var(--s2);display:flex;align-items:center;justify-content:space-between;transition:background .25s}
+.deploy-title{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--purple);display:flex;align-items:center;gap:6px;font-weight:700}
+.deploy-title::before{content:'//';color:var(--muted);font-weight:400}
+.deploy-status{font-size:10px;color:var(--muted);letter-spacing:.5px}
+.deploy-body{padding:16px}
+
+/* progress */
+.prog-bar{height:4px;background:var(--b1);margin-bottom:14px;overflow:hidden;border-radius:2px}
+.prog-fill{height:100%;width:0%;transition:width .5s ease;background:linear-gradient(90deg,var(--amber),var(--amber2))}
+
+/* status steps */
+.srow{display:flex;align-items:flex-start;gap:11px;padding:10px 12px;background:var(--s2);border:1px solid var(--b1);margin-bottom:8px;transition:background .25s}
+.sico{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;border:1px solid var(--b2);color:var(--muted);background:var(--s3);margin-top:1px}
+.sico.wait{background:rgba(240,165,0,.12);border-color:rgba(240,165,0,.4);color:var(--amber)}
+.sico.ok{background:rgba(63,185,80,.12);border-color:rgba(63,185,80,.4);color:var(--green)}
+.sico.err{background:rgba(248,81,73,.12);border-color:rgba(248,81,73,.4);color:var(--red)}
+.slabel{font-size:11px;color:var(--text);font-weight:600}
+.ssub{font-size:10px;color:var(--muted);margin-top:2px}
+
+/* network warn */
+.net-warn{padding:10px 14px;background:rgba(240,165,0,.08);border:1px solid rgba(240,165,0,.35);font-size:11px;color:var(--amber);display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-weight:600}
+
+/* RESULT BOX */
+.rbox{padding:16px;background:rgba(63,185,80,.06);border:1px solid rgba(63,185,80,.3);margin-top:12px;animation:fadeUp .35s ease both}
+.rtitle{font-size:11px;color:var(--green);margin-bottom:12px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;display:flex;align-items:center;gap:7px}
+.rrow{display:flex;gap:8px;margin-bottom:7px;padding:8px 10px;background:var(--s1);border:1px solid var(--b1)}
+.rk{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;flex-shrink:0;width:78px;padding-top:1px;font-weight:600}
+.rv{color:var(--text);word-break:break-all;font-size:11px}
+.rv a{color:var(--cyan);text-decoration:none}
+.rv a:hover{text-decoration:underline;color:var(--blue)}
+.rv.sm{font-size:10px;color:var(--text2)}
+.ract{display:flex;gap:7px;margin-top:12px;flex-wrap:wrap}
+.rhint{margin-top:10px;padding-top:8px;border-top:1px solid var(--b1);font-size:10px;color:var(--muted);line-height:1.6}
+
+/* DEPLOY INFO */
+.di{padding:14px}
+.dr{display:flex;gap:8px;margin-bottom:8px;padding:9px 12px;background:var(--s2);border:1px solid var(--b1)}
+.dk{font-size:10px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase;flex-shrink:0;width:88px;font-weight:600}
+.dv{color:var(--text);word-break:break-all;font-size:11px}
+.dv a{color:var(--amber);text-decoration:none}
+.dv a:hover{text-decoration:underline}
+
+/* META */
+.mp{padding:14px}
+.mlrow{display:flex;align-items:center;gap:12px;padding:11px;background:var(--s2);border:1px solid var(--b1);margin-bottom:10px}
+.mlbox{width:48px;height:48px;border:1px solid var(--b2);display:flex;align-items:center;justify-content:center;font-size:22px;overflow:hidden;background:var(--s3);border-radius:4px}
+.mlbox img{width:100%;height:100%;object-fit:cover;display:none}
+.mln{font-size:14px;font-weight:700;color:var(--text)}
+.mls{font-size:11px;color:var(--amber);margin-top:3px;letter-spacing:2px;font-weight:600}
+
+/* TOAST */
+#toasts{position:fixed;bottom:22px;right:22px;display:flex;flex-direction:column;gap:7px;z-index:10000}
+.toast{padding:10px 16px;background:var(--s1);border:1px solid var(--b2);border-left:3px solid var(--amber);font-size:12px;animation:slideIn .3s ease;box-shadow:var(--shadow);max-width:340px;color:var(--text);font-weight:500}
+.toast.ok{border-left-color:var(--green)}
+.toast.err{border-left-color:var(--red)}
+.toast.info{border-left-color:var(--blue)}
+
+/* MODAL */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:10000;animation:fadeUp .2s ease both;backdrop-filter:blur(6px)}
+.modal{background:var(--s1);border:1px solid var(--b2);width:92%;max-width:360px;position:relative;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--amber),var(--amber2),var(--amber))}
+.mhdr{padding:20px 20px 0;display:flex;align-items:center;justify-content:space-between}
+.mtitle{font-family:var(--display);font-size:22px;letter-spacing:2px;color:var(--text)}
+.mclose{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:4px;line-height:1;transition:color .2s}
+.mclose:hover{color:var(--text)}
+.msub{padding:5px 20px 0;font-size:11px;color:var(--muted)}
+.mbody{padding:18px 20px 4px;display:flex;flex-direction:column;gap:9px}
+.mopt{display:flex;align-items:center;gap:14px;padding:13px 15px;border:1px solid var(--b1);cursor:pointer;transition:all .18s;background:var(--s2)}
+.mopt:hover{border-color:var(--amber);background:var(--s3)}
+.mico{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.mico.mm{background:rgba(240,165,0,.12);border:1px solid rgba(240,165,0,.3)}
+.mico.wc{background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.3)}
+.moname{font-size:13px;font-weight:700;color:var(--text)}
+.modesc{font-size:10px;color:var(--muted);margin-top:2px}
+.moarr{margin-left:auto;color:var(--amber);font-size:16px;flex-shrink:0}
+.mdiv{display:flex;align-items:center;gap:10px;padding:0 4px}
+.mdiv::before,.mdiv::after{content:'';flex:1;height:1px;background:var(--b1)}
+.mdiv span{font-size:10px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.mhint{margin:0 20px 18px;padding:11px 13px;background:var(--s2);border:1px solid var(--b1);font-size:10px;color:var(--muted);line-height:1.7}
+.mhint b{color:var(--amber)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{transform:translateX(16px);opacity:0}to{transform:translateX(0);opacity:1}}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:rot .6s linear infinite;vertical-align:middle}
+@keyframes rot{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="glow"></div>
+
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">TF</div>
+    <div>
+      <div class="brand-name">Token<em>Forge</em></div>
+      <div class="brand-sub">Multi-Chain ERC-20 · Deploy from Browser</div>
+    </div>
+  </div>
+  <div class="hdr-right">
+    <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">
+      <span class="theme-icon" id="themeIcon">☀️</span>
+      <span id="themeLabel">Light</span>
+    </button>
+    <button class="wallet-btn" id="walletBtn" onclick="connectWallet()">
+      <div class="wdot" id="wdot"></div>
+      <span id="wlabel">Connect Wallet</span>
+    </button>
+  </div>
+</header>
+
+<!-- STEPS -->
+<div class="steps">
+  <div class="step active" id="s1"><span class="snum">1</span> Network</div>
+  <div class="step" id="s2"><span class="snum">2</span> Configure</div>
+  <div class="step" id="s3"><span class="snum">3</span> Deploy</div>
+  <div class="step" id="s4"><span class="snum">4</span> Done ✓</div>
+</div>
+
+<div class="main">
+<!-- ══════ LEFT ══════ -->
+<div>
+  <!-- NETWORK SELECT -->
+  <div class="panel">
+    <div class="ph">
+      <div class="pt">Select Network</div>
+      <div class="ph-info" id="netCount">0 networks</div>
+    </div>
+    <div class="pb">
+      <input class="fi net-search" id="netSearch" placeholder="Search name, chain ID, type..." oninput="filterNets()"/>
+      <div class="net-grid" id="netGrid"></div>
+    </div>
+  </div>
+
+  <!-- TOKEN CONFIG -->
+  <div class="panel">
+    <div class="ph"><div class="pt">Token Configuration</div></div>
+    <div class="pb">
+
+      <!-- 01 Basic -->
+      <div class="fs">
+        <div class="fst"><span class="fst-num">01</span> Basic Info</div>
+        <div class="fr">
+          <div class="fg">
+            <label class="fl">Token Name <span class="req">*</span></label>
+            <input class="fi" id="tName" placeholder="e.g. StableNova" maxlength="64" oninput="onChange()"/>
+            <div class="hint">Letters, numbers, hyphens — no special chars</div>
+          </div>
+          <div class="fg">
+            <label class="fl">Symbol <span class="req">*</span></label>
+            <input class="fi" id="tSymbol" placeholder="SNOV" maxlength="8" oninput="onChange()" style="text-transform:uppercase"/>
+            <div class="hint">Max 8 chars, uppercase</div>
+          </div>
+        </div>
+        <div class="fr">
+          <div class="fg">
+            <label class="fl">Initial Supply <span class="req">*</span></label>
+            <input class="fi" id="tSupply" placeholder="1000000" type="number" min="1" oninput="onChange()"/>
+          </div>
+          <div class="fg">
+            <label class="fl">Decimals</label>
+            <select class="fi" id="tDec" onchange="onChange()">
+              <option value="18">18 — Standard ERC-20</option>
+              <option value="6" selected>6 — Stablecoin style</option>
+              <option value="8">8 — Bitcoin style</option>
+              <option value="0">0 — Whole units only</option>
+            </select>
+          </div>
+        </div>
+        <div class="fr s">
+          <div class="fg">
+            <label class="fl">Description</label>
+            <input class="fi" id="tDesc" placeholder="Brief description of your token" oninput="onChange()"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- 02 Logo -->
+      <div class="fs">
+        <div class="fst"><span class="fst-num">02</span> Logo via IPFS</div>
+        <div class="ipfs-row">
+          <div class="ithumb" id="logoThumb">🪙</div>
+          <div class="ipfs-w">
+            <input class="fi" id="tLogo" placeholder="https://gateway.pinata.cloud/ipfs/Qm..." oninput="onLogo()" style="padding-right:72px"/>
+            <span class="ibadge" id="logoBadge"></span>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding:11px 14px;background:var(--s2);border:1px solid var(--b1)">
+          <div style="font-size:10px;color:var(--amber);letter-spacing:1.5px;font-weight:700;margin-bottom:7px;text-transform:uppercase">Quick IPFS Setup</div>
+          <div style="font-size:11px;color:var(--text2);line-height:1.9">
+            1. Upload PNG/SVG to <a href="https://pinata.cloud" target="_blank" style="color:var(--amber)">pinata.cloud</a> (free)<br>
+            2. Copy CID from Pinata dashboard<br>
+            3. URL: <span style="color:var(--cyan)">https://gateway.pinata.cloud/ipfs/YOUR_CID</span><br>
+            4. Paste above — previews instantly ✓
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 Features -->
+      <div class="fs">
+        <div class="fst"><span class="fst-num">03</span> Features</div>
+        <div class="feat-grid">
+          <div class="ftog on" data-f="mintable" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Mintable</div><div class="fdesc">Owner can mint more</div></div></div>
+          <div class="ftog on" data-f="burnable" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Burnable</div><div class="fdesc">Anyone can burn</div></div></div>
+          <div class="ftog" data-f="pausable" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Pausable</div><div class="fdesc">Owner can pause transfers</div></div></div>
+          <div class="ftog" data-f="capped" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Supply Cap</div><div class="fdesc">Hard max supply limit</div></div></div>
+          <div class="ftog" data-f="blacklist" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Blacklist</div><div class="fdesc">Block addresses</div></div></div>
+          <div class="ftog" data-f="taxable" onclick="toggleFeat(this)"><div class="tdot"></div><div><div class="fname">Tax / Fee</div><div class="fdesc">Transfer fee %</div></div></div>
+        </div>
+        <div id="capWrap" style="display:none;margin-top:10px">
+          <div class="fg"><label class="fl">Max Supply Cap</label><input class="fi" id="tCap" placeholder="e.g. 100000000" type="number" oninput="onChange()"/></div>
+        </div>
+        <div id="taxWrap" style="display:none;margin-top:10px">
+          <div class="fr">
+            <div class="fg"><label class="fl">Tax % (max 25)</label><input class="fi" id="tTax" placeholder="2" type="number" min="0" max="25" oninput="onChange()"/></div>
+            <div class="fg"><label class="fl">Tax Wallet</label><input class="fi" id="tTaxWallet" placeholder="0x..." oninput="onChange()"/></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 04 Links -->
+      <div class="fs">
+        <div class="fst"><span class="fst-num">04</span> Metadata Links <span style="color:var(--muted);font-weight:400;font-size:9px">(optional)</span></div>
+        <div class="fr">
+          <div class="fg"><label class="fl">Website</label><input class="fi" id="tWeb" placeholder="https://" oninput="onChange()"/></div>
+          <div class="fg"><label class="fl">Twitter / X</label><input class="fi" id="tTwitter" placeholder="https://x.com/..." oninput="onChange()"/></div>
+        </div>
+        <div class="fr">
+          <div class="fg"><label class="fl">Telegram</label><input class="fi" id="tTg" placeholder="https://t.me/..." oninput="onChange()"/></div>
+          <div class="fg"><label class="fl">Discord</label><input class="fi" id="tDc" placeholder="https://discord.gg/..." oninput="onChange()"/></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════ RIGHT ══════ -->
+<div class="out-panel">
+  <div id="noNetMsg" style="padding:32px;text-align:center;border:1px solid var(--b1);background:var(--s1);color:var(--muted);font-size:12px;letter-spacing:.3px;line-height:1.8">
+    ← Select a network<br>to get started
+  </div>
+
+  <div id="outWrap" style="display:none">
+    <!-- Selected network bar -->
+    <div class="snet-bar">
+      <div class="ni" id="oNI" style="width:28px;height:28px;font-size:13px">—</div>
+      <div class="snet-name" id="oNN">—</div>
+      <div class="snet-cid" id="oCID">—</div>
+    </div>
+
+    <!-- Code panel -->
+    <div class="panel">
+      <div class="tab-bar">
+        <div class="tab active" onclick="setTab('contract')">Contract</div>
+        <div class="tab" onclick="setTab('metadata')">Metadata</div>
+        <div class="tab" onclick="setTab('info')">Deploy Info</div>
+      </div>
+
+      <!-- CONTRACT TAB -->
+      <div id="tab-contract">
+        <pre class="cblk" id="contractCode">// Select a network and fill in token details</pre>
+        <div class="abar">
+          <button class="btn btn-amber" onclick="copyEl('contractCode')">⎘ Copy</button>
+          <button class="btn btn-ghost" onclick="dlContract()">↓ .sol</button>
+          <button class="btn btn-green" onclick="downloadPackage()" id="pkgBtn">⬇ Package .zip</button>
+        </div>
+      </div>
+
+      <!-- METADATA TAB -->
+      <div id="tab-metadata" style="display:none">
+        <div class="mp">
+          <div class="mlrow">
+            <div class="mlbox" id="metaLogo">🪙</div>
+            <div>
+              <div class="mln" id="metaName">Token Name</div>
+              <div class="mls" id="metaSym">SYM</div>
+            </div>
+          </div>
+        </div>
+        <pre class="cblk" id="metaCode">{}</pre>
+        <div class="abar">
+          <button class="btn btn-amber" onclick="copyEl('metaCode')">⎘ Copy JSON</button>
+          <button class="btn btn-ghost" onclick="dlMeta()">↓ metadata.json</button>
+        </div>
+      </div>
+
+      <!-- INFO TAB -->
+      <div id="tab-info" style="display:none">
+        <div class="di" id="deployInfoBody"></div>
+      </div>
+    </div>
+
+    <!-- DEPLOY PANEL -->
+    <div class="deploy-panel">
+      <div class="deploy-ph">
+        <div class="deploy-title">Deploy Contract</div>
+        <div class="deploy-status" id="deployStatus">wallet not connected</div>
+      </div>
+      <div class="deploy-body">
+
+        <!-- Network mismatch -->
+        <div id="netWarn" style="display:none" class="net-warn">
+          <span id="netWarnMsg">Wrong network</span>
+          <button class="btn btn-amber" style="padding:5px 12px;font-size:10px" onclick="switchNetwork()">Switch ↗</button>
+        </div>
+
+        <!-- Progress -->
+        <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+
+        <!-- Steps -->
+        <div class="srow"><div class="sico" id="si0">①</div><div><div class="slabel">Load Compiler</div><div class="ssub" id="sm0">Solc v0.8.20 · ~7MB · loaded once</div></div></div>
+        <div class="srow"><div class="sico" id="si1">②</div><div><div class="slabel">Compile Contract</div><div class="ssub" id="sm1">Runs entirely in browser</div></div></div>
+        <div class="srow"><div class="sico" id="si2">③</div><div><div class="slabel">Deploy via MetaMask</div><div class="ssub" id="sm2">Sign and broadcast transaction</div></div></div>
+        <div class="srow"><div class="sico" id="si3">④</div><div><div class="slabel">Confirm on Chain</div><div class="ssub" id="sm3">Waiting for block confirmation</div></div></div>
+
+        <!-- Result box -->
+        <div id="rbox" style="display:none" class="rbox">
+          <div class="rtitle">✓ Token Deployed Successfully</div>
+          <div class="rrow"><div class="rk">Contract</div><div class="rv" id="rContract">—</div></div>
+          <div class="rrow"><div class="rk">Tx Hash</div><div class="rv" id="rTxHash">—</div></div>
+          <div class="rrow"><div class="rk">Network</div><div class="rv" id="rNetwork">—</div></div>
+          <div class="rrow"><div class="rk">Logo URI</div><div class="rv sm" id="rLogoURI" style="color:var(--cyan)">—</div></div>
+          <div class="ract">
+            <button class="btn btn-blue" id="explorerBtn" onclick="openExplorer()">↗ View on Explorer</button>
+            <button class="btn btn-purple" id="verifyBtn" onclick="openVerify()">✓ Verify on Explorer</button>
+            <button class="btn btn-cyan" onclick="addToMetaMask()">+ Add to MetaMask</button>
+          </div>
+          <div class="rhint">
+            <b style="color:var(--text2)">Next steps:</b> Verify your contract on the explorer to show source code, then submit your logo to the explorer's token update form.
+          </div>
+        </div>
+
+        <!-- Action buttons -->
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn btn-green" id="deployBtn" onclick="deployToken()" style="flex:1;justify-content:center;padding:13px" disabled>
+            ◈ Deploy Token
+          </button>
+          <button class="btn btn-ghost" onclick="resetDeploy()" title="Reset deploy state">↺</button>
+        </div>
+        <div style="font-size:10px;color:var(--muted);text-align:center;margin-top:8px;line-height:1.6">
+          Compiler from <span style="color:var(--cyan)">soliditylang.org</span> · No server · 100% browser
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div><!-- /wrap -->
+<div id="toasts"></div>
+
+<script>
+// ══════════════════════════════════════
+// THEME TOGGLE
+// ══════════════════════════════════════
+let theme = localStorage.getItem('tf-theme') || 'dark';
+applyTheme(theme);
+
+function applyTheme(t) {
+  theme = t;
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('tf-theme', t);
+  const icon  = document.getElementById('themeIcon');
+  const label = document.getElementById('themeLabel');
+  if (icon)  icon.textContent  = t === 'dark' ? '☀️' : '🌙';
+  if (label) label.textContent = t === 'dark' ? 'Light' : 'Dark';
+}
+
+function toggleTheme() {
+  applyTheme(theme === 'dark' ? 'light' : 'dark');
+}
+
+// ══════════════════════════════════════
+// NETWORKS
+// ══════════════════════════════════════
+const NETS = [
+  {id:'eth',     name:'Ethereum',          sym:'ETH',  cid:1,          icon:'⟠',type:'mainnet',rpc:'https://cloudflare-eth.com',                         exp:'https://etherscan.io',          expTx:'https://etherscan.io/tx/',          verify:'https://etherscan.io/verifyContract'},
+  {id:'poly',    name:'Polygon',           sym:'POL',  cid:137,        icon:'⬡',type:'mainnet',rpc:'https://polygon-rpc.com',                            exp:'https://polygonscan.com',        expTx:'https://polygonscan.com/tx/',       verify:'https://polygonscan.com/verifyContract'},
+  {id:'bnb',     name:'BNB Smart Chain',   sym:'BNB',  cid:56,         icon:'◈',type:'mainnet',rpc:'https://bsc-dataseed.binance.org',                   exp:'https://bscscan.com',            expTx:'https://bscscan.com/tx/',           verify:'https://bscscan.com/verifyContract'},
+  {id:'avax',    name:'Avalanche C-Chain', sym:'AVAX', cid:43114,      icon:'▲',type:'mainnet',rpc:'https://api.avax.network/ext/bc/C/rpc',             exp:'https://snowtrace.io',           expTx:'https://snowtrace.io/tx/',          verify:'https://snowtrace.io/verifyContract'},
+  {id:'arb',     name:'Arbitrum One',      sym:'ETH',  cid:42161,      icon:'🔵',type:'l2',    rpc:'https://arb1.arbitrum.io/rpc',                       exp:'https://arbiscan.io',            expTx:'https://arbiscan.io/tx/',           verify:'https://arbiscan.io/verifyContract'},
+  {id:'op',      name:'Optimism',          sym:'ETH',  cid:10,         icon:'🔴',type:'l2',    rpc:'https://mainnet.optimism.io',                        exp:'https://optimistic.etherscan.io',expTx:'https://optimistic.etherscan.io/tx/',verify:'https://optimistic.etherscan.io/verifyContract'},
+  {id:'base',    name:'Base',              sym:'ETH',  cid:8453,       icon:'🔷',type:'l2',    rpc:'https://mainnet.base.org',                           exp:'https://basescan.org',           expTx:'https://basescan.org/tx/',          verify:'https://basescan.org/verifyContract'},
+  {id:'ftm',     name:'Fantom',            sym:'FTM',  cid:250,        icon:'👻',type:'mainnet',rpc:'https://rpcapi.fantom.network',                     exp:'https://ftmscan.com',            expTx:'https://ftmscan.com/tx/',           verify:'https://ftmscan.com/verifyContract'},
+  {id:'cro',     name:'Cronos',            sym:'CRO',  cid:25,         icon:'🅲',type:'mainnet',rpc:'https://evm.cronos.org',                            exp:'https://cronoscan.com',          expTx:'https://cronoscan.com/tx/',         verify:'https://cronoscan.com/verifyContract'},
+  {id:'celo',    name:'Celo',              sym:'CELO', cid:42220,      icon:'🌿',type:'mainnet',rpc:'https://forno.celo.org',                            exp:'https://celoscan.io',            expTx:'https://celoscan.io/tx/',           verify:'https://celoscan.io/verifyContract'},
+  {id:'moon',    name:'Moonbeam',          sym:'GLMR', cid:1284,       icon:'🌙',type:'mainnet',rpc:'https://rpc.api.moonbeam.network',                  exp:'https://moonscan.io',            expTx:'https://moonscan.io/tx/',           verify:'https://moonscan.io/verifyContract'},
+  {id:'zksync',  name:'zkSync Era',        sym:'ETH',  cid:324,        icon:'⚡',type:'l2',    rpc:'https://mainnet.era.zksync.io',                      exp:'https://explorer.zksync.io',     expTx:'https://explorer.zksync.io/tx/'},
+  {id:'linea',   name:'Linea',             sym:'ETH',  cid:59144,      icon:'📐',type:'l2',    rpc:'https://rpc.linea.build',                            exp:'https://lineascan.build',        expTx:'https://lineascan.build/tx/',       verify:'https://lineascan.build/verifyContract'},
+  {id:'scroll',  name:'Scroll',            sym:'ETH',  cid:534352,     icon:'📜',type:'l2',    rpc:'https://rpc.scroll.io',                              exp:'https://scrollscan.com',         expTx:'https://scrollscan.com/tx/',        verify:'https://scrollscan.com/verifyContract'},
+  {id:'mantle',  name:'Mantle',            sym:'MNT',  cid:5000,       icon:'🏔',type:'l2',    rpc:'https://rpc.mantle.xyz',                             exp:'https://mantlescan.xyz',         expTx:'https://mantlescan.xyz/tx/'},
+  {id:'gnosis',  name:'Gnosis',            sym:'xDAI', cid:100,        icon:'🦉',type:'mainnet',rpc:'https://rpc.gnosischain.com',                       exp:'https://gnosisscan.io',          expTx:'https://gnosisscan.io/tx/',         verify:'https://gnosisscan.io/verifyContract'},
+  {id:'metis',   name:'Metis',             sym:'METIS',cid:1088,       icon:'Μ',type:'l2',    rpc:'https://andromeda.metis.io/?owner=1088',             exp:'https://andromeda-explorer.metis.io',expTx:'https://andromeda-explorer.metis.io/tx/'},
+  {id:'kava',    name:'Kava EVM',          sym:'KAVA', cid:2222,       icon:'⚔',type:'mainnet',rpc:'https://evm.kava.io',                               exp:'https://kavascan.com',           expTx:'https://kavascan.com/tx/'},
+  {id:'okx',     name:'OKX Chain',         sym:'OKT',  cid:66,         icon:'⭕',type:'mainnet',rpc:'https://exchainrpc.okex.org',                       exp:'https://www.oklink.com/okc',     expTx:'https://www.oklink.com/okc/tx/'},
+  {id:'core',    name:'Core Chain',        sym:'CORE', cid:1116,       icon:'🔘',type:'mainnet',rpc:'https://rpc.coredao.org',                           exp:'https://scan.coredao.org',       expTx:'https://scan.coredao.org/tx/'},
+  {id:'pulse',   name:'PulseChain',        sym:'PLS',  cid:369,        icon:'💗',type:'mainnet',rpc:'https://rpc.pulsechain.com',                        exp:'https://scan.pulsechain.com',    expTx:'https://scan.pulsechain.com/tx/'},
+  {id:'aurora',  name:'Aurora (NEAR)',     sym:'ETH',  cid:1313161554, icon:'🌌',type:'mainnet',rpc:'https://mainnet.aurora.dev',                        exp:'https://aurorascan.dev',         expTx:'https://aurorascan.dev/tx/'},
+  {id:'harmony', name:'Harmony ONE',       sym:'ONE',  cid:1666600000, icon:'💠',type:'mainnet',rpc:'https://api.harmony.one',                           exp:'https://explorer.harmony.one',   expTx:'https://explorer.harmony.one/tx/'},
+  // Testnets
+  {id:'amoy',    name:'Polygon Amoy',      sym:'POL',  cid:80002,      icon:'⬡',type:'testnet',rpc:'https://rpc-amoy.polygon.technology',               exp:'https://amoy.polygonscan.com',   expTx:'https://amoy.polygonscan.com/tx/',   verify:'https://amoy.polygonscan.com/verifyContract', faucet:'https://faucet.polygon.technology'},
+  {id:'sepolia', name:'Ethereum Sepolia',  sym:'ETH',  cid:11155111,   icon:'⟠',type:'testnet',rpc:'https://rpc.sepolia.org',                           exp:'https://sepolia.etherscan.io',   expTx:'https://sepolia.etherscan.io/tx/',   verify:'https://sepolia.etherscan.io/verifyContract', faucet:'https://sepoliafaucet.com'},
+  {id:'bsct',    name:'BNB Testnet',       sym:'tBNB', cid:97,         icon:'◈',type:'testnet',rpc:'https://data-seed-prebsc-1-s1.binance.org:8545',    exp:'https://testnet.bscscan.com',    expTx:'https://testnet.bscscan.com/tx/',    verify:'https://testnet.bscscan.com/verifyContract',  faucet:'https://testnet.bnbchain.org/faucet-smart'},
+  {id:'fuji',    name:'Avalanche Fuji',    sym:'AVAX', cid:43113,      icon:'▲',type:'testnet',rpc:'https://api.avax-test.network/ext/bc/C/rpc',        exp:'https://testnet.snowtrace.io',   expTx:'https://testnet.snowtrace.io/tx/',   faucet:'https://faucet.avax.network'},
+  {id:'arbsep',  name:'Arbitrum Sepolia',  sym:'ETH',  cid:421614,     icon:'🔵',type:'testnet',rpc:'https://sepolia-rollup.arbitrum.io/rpc',            exp:'https://sepolia.arbiscan.io',    expTx:'https://sepolia.arbiscan.io/tx/',    verify:'https://sepolia.arbiscan.io/verifyContract',  faucet:'https://faucet.arbitrum.io'},
+  {id:'opsep',   name:'Optimism Sepolia',  sym:'ETH',  cid:11155420,   icon:'🔴',type:'testnet',rpc:'https://sepolia.optimism.io',                      exp:'https://sepolia-optimism.etherscan.io',expTx:'https://sepolia-optimism.etherscan.io/tx/', faucet:'https://app.optimism.io/faucet'},
+  {id:'basesep', name:'Base Sepolia',      sym:'ETH',  cid:84532,      icon:'🔷',type:'testnet',rpc:'https://sepolia.base.org',                         exp:'https://sepolia.basescan.org',   expTx:'https://sepolia.basescan.org/tx/',   verify:'https://sepolia.basescan.org/verifyContract', faucet:'https://faucet.quicknode.com/base/sepolia'},
+  {id:'ftmtest', name:'Fantom Testnet',    sym:'FTM',  cid:4002,       icon:'👻',type:'testnet',rpc:'https://rpc.testnet.fantom.network',               exp:'https://testnet.ftmscan.com',    expTx:'https://testnet.ftmscan.com/tx/',    faucet:'https://faucet.fantom.network'},
+];
+
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let selNet=null, feats={mintable:true,burnable:true,pausable:false,capped:false,blacklist:false,taxable:false};
+let walletAddr=null, provider=null, signer=null;
+let solcModule=null, solcLoaded=false;
+let currentTab='contract', deployed=false;
+let deployedAddr=null, deployedTxHash=null;
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+renderNets(NETS);
+
+// Auto-reconnect
+(async()=>{
+  if(!window.ethereum) return;
+  try {
+    const accs = await window.ethereum.request({method:'eth_accounts'});
+    if(accs&&accs.length) {
+      provider=new ethers.BrowserProvider(window.ethereum);
+      signer=await provider.getSigner();
+      walletAddr=accs[0];
+      setWalletUI(true);
+      document.getElementById('deployBtn').disabled=false;
+      window.ethereum.on('accountsChanged',()=>location.reload());
+      window.ethereum.on('chainChanged',()=>location.reload());
+    }
+  } catch(e){}
+})();
+
+// Enter key navigation
+(function(){
+  const fields=['tName','tSymbol','tSupply','tDec','tDesc','tLogo','tCap','tTax','tTaxWallet','tWeb','tTwitter','tTg','tDc'];
+  fields.forEach((id,i)=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.addEventListener('keydown',e=>{
+      if(e.key!=='Enter') return;
+      e.preventDefault();
+      const next=fields.slice(i+1).find(fid=>{
+        const fel=document.getElementById(fid);
+        return fel && !fel.closest('[style*="display:none"]') && !fel.closest('[style*="display: none"]');
+      });
+      if(next){ const n=document.getElementById(next); n.focus(); n.select&&n.select(); }
+      else { el.blur(); if(walletAddr&&selNet&&!deployed) document.getElementById('deployBtn').focus(); }
+    });
+  });
+  document.getElementById('netSearch').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); document.querySelector('.nc')?.click(); }});
+  document.getElementById('deployBtn').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!document.getElementById('deployBtn').disabled) deployToken(); });
+  document.getElementById('walletBtn').addEventListener('keydown',e=>{ if(e.key==='Enter') connectWallet(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.activeElement?.tagName==='INPUT') document.activeElement.blur(); });
+})();
+
+// ══════════════════════════════════════
+// NETWORKS
+// ══════════════════════════════════════
+function renderNets(list){
+  document.getElementById('netCount').textContent=list.length+' networks';
+  document.getElementById('netGrid').innerHTML=list.map(n=>`
+    <div class="nc ${selNet?.id===n.id?'sel':''}" onclick="pickNet('${n.id}')">
+      <div class="ni">${n.icon}</div>
+      <div><div class="nname">${n.name}</div><div class="ncid">Chain ${n.cid}</div><span class="nt ${n.type}">${n.type}</span></div>
+    </div>`).join('');
+}
+
+function filterNets(){
+  const q=document.getElementById('netSearch').value.toLowerCase();
+  renderNets(NETS.filter(n=>n.name.toLowerCase().includes(q)||String(n.cid).includes(q)||n.type.includes(q)||n.sym.toLowerCase().includes(q)));
+}
+
+function pickNet(id){
+  selNet=NETS.find(n=>n.id===id);
+  filterNets();
+  document.getElementById('noNetMsg').style.display='none';
+  document.getElementById('outWrap').style.display='block';
+  document.getElementById('oNI').textContent=selNet.icon;
+  document.getElementById('oNN').textContent=selNet.name;
+  document.getElementById('oCID').textContent='Chain '+selNet.cid;
+  document.getElementById('s1').className='step done';
+  document.getElementById('s2').className='step active';
+  if(walletAddr) checkNet();
+  onChange();
+}
+
+// ══════════════════════════════════════
+// WALLET
+// ══════════════════════════════════════
+const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+function connectWallet(){
+  const has=typeof window.ethereum!=='undefined';
+  if(has){ connectExt(); return; }
+  showModal();
+}
+
+async function connectExt(){
+  if(walletAddr){ navigator.clipboard.writeText(walletAddr).then(()=>toast('Address copied!','ok')); return; }
+  const btn=document.getElementById('walletBtn');
+  try{
+    btn.innerHTML='<span class="spin"></span> Connecting...';
+    btn.disabled=true;
+    provider=new ethers.BrowserProvider(window.ethereum);
+    const accs=await provider.send('eth_requestAccounts',[]);
+    if(!accs?.length) throw new Error('No accounts');
+    signer=await provider.getSigner();
+    walletAddr=await signer.getAddress();
+    setWalletUI(true);
+    document.getElementById('deployBtn').disabled=false;
+    window.ethereum.on('accountsChanged',a=>{if(!a.length){walletAddr=null;location.reload();}else location.reload();});
+    window.ethereum.on('chainChanged',()=>location.reload());
+    checkNet();
+    toast('Wallet connected!','ok');
+  }catch(e){
+    btn.disabled=false;
+    setWalletUI(false);
+    toast(e.code===4001?'Rejected by user':e.message||'Connection failed','err');
+  }
+}
+
+async function connectWC(){
+  closeModal();
+  const btn=document.getElementById('walletBtn');
+  try{
+    btn.innerHTML='<span class="spin"></span> WalletConnect...';
+    btn.disabled=true;
+    const rpc={}; NETS.forEach(n=>rpc[n.cid]=n.rpc);
+    const WCP=window.WalletConnectProvider?.default||window.WalletConnectProvider;
+    if(!WCP) throw new Error('WalletConnect not loaded');
+    const wcp=new WCP({rpc});
+    await wcp.enable();
+    provider=new ethers.BrowserProvider(wcp);
+    signer=await provider.getSigner();
+    walletAddr=await signer.getAddress();
+    setWalletUI(true);
+    document.getElementById('deployBtn').disabled=false;
+    toast('WalletConnect connected!','ok');
+    wcp.on('disconnect',()=>{walletAddr=null;location.reload();});
+    checkNet();
+  }catch(e){
+    btn.disabled=false;
+    setWalletUI(false);
+    toast(e.message?.includes('closed')?'Cancelled':e.message||'WalletConnect failed','err');
+  }
+}
+
+function openInMM(){ closeModal(); window.location.href=`https://metamask.app.link/dapp/${window.location.href.replace(/^https?:\/\//,'')}`; }
+
+function setWalletUI(on){
+  const btn=document.getElementById('walletBtn');
+  btn.disabled=false;
+  if(on){
+    btn.className='wallet-btn connected';
+    btn.innerHTML=`<div class="wdot on"></div><span>${walletAddr.slice(0,6)}...${walletAddr.slice(-4)}</span>`;
+    document.getElementById('s3').className='step active';
+  } else {
+    btn.className='wallet-btn';
+    btn.innerHTML='<div class="wdot"></div><span>Connect Wallet</span>';
+  }
+}
+
+async function checkNet(){
+  if(!walletAddr||!selNet){ document.getElementById('netWarn').style.display='none'; return; }
+  try{
+    const p=new ethers.BrowserProvider(window.ethereum);
+    const net=await p.getNetwork();
+    const ok=Number(net.chainId)===selNet.cid;
+    document.getElementById('netWarn').style.display=ok?'none':'flex';
+    document.getElementById('netWarnMsg').textContent=`Wrong network — switch to ${selNet.name}`;
+    const ds=document.getElementById('deployStatus');
+    ds.textContent=ok?'✓ on '+selNet.name:'⚠ wrong network';
+    ds.style.color=ok?'var(--green)':'var(--amber)';
+  }catch(e){}
+}
+
+async function switchNetwork(){
+  if(!selNet) return;
+  const hex='0x'+selNet.cid.toString(16);
+  try{ await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:hex}]}); }
+  catch(e){
+    if(e.code===4902){
+      try{ await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:hex,chainName:selNet.name,nativeCurrency:{name:selNet.sym,symbol:selNet.sym,decimals:18},rpcUrls:[selNet.rpc],blockExplorerUrls:[selNet.exp]}]}); }
+      catch(e2){ toast('Could not add network','err'); }
+    }
+  }
+  setTimeout(checkNet,1000);
+}
+
+// ══════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════
+function showModal(){
+  if(document.getElementById('wModal')) return;
+  const has=typeof window.ethereum!=='undefined';
+  const ov=document.createElement('div');
+  ov.className='overlay'; ov.id='wModal';
+  ov.onclick=e=>{if(e.target===ov)closeModal();};
+  ov.innerHTML=`
+    <div class="modal">
+      <div class="mhdr"><div class="mtitle">Connect<span style="color:var(--amber)">Wallet</span></div><button class="mclose" onclick="closeModal()">✕</button></div>
+      <div class="msub">Choose how to connect</div>
+      <div class="mbody">
+        ${isMobile&&!has?`<div class="mopt" onclick="openInMM()"><div class="mico mm">🦊</div><div><div class="moname">Open in MetaMask</div><div class="modesc">Deep-link to MetaMask app browser</div></div><div class="moarr">›</div></div>`:''}
+        ${has?`<div class="mopt" onclick="closeModal();connectExt()"><div class="mico mm">🦊</div><div><div class="moname">MetaMask</div><div class="modesc">${isMobile?'MetaMask browser detected':'Browser extension detected'}</div></div><div class="moarr">›</div></div>`:''}
+        <div class="mdiv"><span>or</span></div>
+        <div class="mopt" onclick="connectWC()"><div class="mico wc">🔗</div><div><div class="moname">WalletConnect</div><div class="modesc">${isMobile?'Deep-link to any wallet app':'Scan QR with any mobile wallet'}</div></div><div class="moarr">›</div></div>
+      </div>
+      <div class="mhint"><b>📱 On mobile?</b> Open this page inside the <b>MetaMask app browser</b>, or tap WalletConnect to deep-link directly.</div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+function closeModal(){ document.getElementById('wModal')?.remove(); }
+
+// ══════════════════════════════════════
+// FEATURES
+// ══════════════════════════════════════
+function toggleFeat(el){
+  const f=el.dataset.f; feats[f]=!feats[f]; el.classList.toggle('on',feats[f]);
+  if(f==='capped')  document.getElementById('capWrap').style.display=feats[f]?'block':'none';
+  if(f==='taxable') document.getElementById('taxWrap').style.display=feats[f]?'block':'none';
+  onChange();
+}
+
+// ══════════════════════════════════════
+// LOGO
+// ══════════════════════════════════════
+function onLogo(){
+  const url=document.getElementById('tLogo').value.trim();
+  const thumb=document.getElementById('logoThumb'), mbox=document.getElementById('metaLogo'), badge=document.getElementById('logoBadge');
+  if(!url){ thumb.innerHTML='🪙'; mbox.innerHTML='🪙'; badge.textContent=''; badge.className='ibadge'; onChange(); return; }
+  const img=new Image();
+  img.onload=()=>{ const t=`<img src="${url}" style="width:100%;height:100%;object-fit:cover;display:block"/>`;thumb.innerHTML=t;mbox.innerHTML=t;badge.textContent='VALID';badge.className='ibadge v';onChange(); };
+  img.onerror=()=>{ thumb.innerHTML='❌';mbox.innerHTML='❌';badge.textContent='INVALID';badge.className='ibadge x';onChange(); };
+  img.src=url;
+}
+
+// ══════════════════════════════════════
+// FORM
+// ══════════════════════════════════════
+function onChange(){
+  const nm=document.getElementById('tName').value.trim();
+  const sy=document.getElementById('tSymbol').value.trim().toUpperCase();
+  document.getElementById('metaName').textContent=nm||'Token Name';
+  document.getElementById('metaSym').textContent=sy||'SYM';
+  if(nm&&sy){ document.getElementById('s2').className='step done'; }
+  generate();
+}
+
+// ══════════════════════════════════════
+// GENERATE
+// ══════════════════════════════════════
+function generate(){
+  if(!selNet) return;
+  const cfg=getCfg();
+  document.getElementById('contractCode').innerHTML=hlSol(buildContract(cfg));
+  document.getElementById('metaCode').textContent=JSON.stringify(buildMeta(cfg),null,2);
+  buildDeployInfo(cfg);
+}
+
+function getCfg(){
+  return {
+    name:     document.getElementById('tName').value.trim()||'MyToken',
+    symbol:  (document.getElementById('tSymbol').value.trim()||'MTK').toUpperCase(),
+    supply:   document.getElementById('tSupply').value||'1000000',
+    decimals: document.getElementById('tDec').value||'18',
+    desc:     document.getElementById('tDesc').value.trim()||'',
+    logo:     document.getElementById('tLogo').value.trim()||'',
+    cap:      document.getElementById('tCap').value||'',
+    tax:      document.getElementById('tTax').value||'2',
+    taxWlt:   document.getElementById('tTaxWallet').value.trim()||'',
+    web:      document.getElementById('tWeb').value.trim()||'',
+    twitter:  document.getElementById('tTwitter').value.trim()||'',
+    tg:       document.getElementById('tTg').value.trim()||'',
+    dc:       document.getElementById('tDc').value.trim()||'',
+    feats,net:selNet
+  };
+}
+
+// ══════════════════════════════════════
+// CONTRACT BUILDER
+// ══════════════════════════════════════
+function buildContract(c){
+  const cn=c.name.replace(/\s+/g,'').replace(/[^a-zA-Z0-9_]/g,'')||'MyToken';
+  const ipfsCID=c.logo.replace(/^https?:\/\/[^/]+\/ipfs\//,'').replace(/^ipfs:\/\//,'');
+  const ipfsLogo=ipfsCID?`ipfs://${ipfsCID}`:'';
+
+  let state=`    // ─── Metadata ───────────────────────────────────\n`;
+  state+=`    string public logoURI;\n    string public contractURI;\n    string public website;\n    string public description;\n`;
+  if(c.feats.capped)    state+=`    uint256 private _cap;\n`;
+  if(c.feats.pausable)  state+=`    bool private _paused;\n`;
+  if(c.feats.blacklist) state+=`    mapping(address => bool) public blacklisted;\n`;
+  if(c.feats.taxable)   state+=`    uint256 public taxPercent;\n    address public taxWallet;\n`;
+
+  let events=`    event MetadataUpdated(string logoURI, string contractURI);\n`;
+  if(c.feats.mintable)  events+=`    event Minted(address indexed to, uint256 amount);\n`;
+  if(c.feats.burnable)  events+=`    event Burned(address indexed from, uint256 amount);\n`;
+  if(c.feats.pausable)  events+=`    event Paused(address account);\n    event Unpaused(address account);\n`;
+  if(c.feats.blacklist) events+=`    event Blacklisted(address indexed account, bool status);\n`;
+
+  let ctor=`        _name="${c.name}"; _symbol="${c.symbol}"; _decimals=${c.decimals}; _owner=msg.sender;\n`;
+  ctor+=`        logoURI="${ipfsLogo}"; website="${c.web}"; description="${c.desc||c.name+' on '+c.net.name}";\n`;
+  if(c.feats.capped){ const cap=c.cap||(String(parseInt(c.supply)*10));
+    ctor+=`        _cap=${cap}*(10**uint256(${c.decimals}));\n`; }
+  if(c.feats.taxable){
+    ctor+=`        taxPercent=${c.tax||2}; taxWallet=${c.taxWlt?`address(${c.taxWlt})`:'msg.sender'};\n`; }
+  ctor+=`        uint256 init=${c.supply}*(10**uint256(${c.decimals}));\n`;
+  if(c.feats.capped) ctor+=`        require(init<=_cap,"${cn}: exceeds cap");\n`;
+  ctor+=`        _totalSupply=init; _balances[msg.sender]=init;\n`;
+  ctor+=`        emit Transfer(address(0),msg.sender,init); emit OwnershipTransferred(address(0),msg.sender);\n`;
+
+  let txChk='';
+  if(c.feats.pausable)  txChk+=`        require(!_paused,"${cn}: paused");\n`;
+  if(c.feats.blacklist){ txChk+=`        require(!blacklisted[from],"${cn}: sender blacklisted");\n        require(!blacklisted[to],"${cn}: recipient blacklisted");\n`; }
+
+  let txBody='';
+  if(c.feats.taxable){
+    txBody=`\n        uint256 fee=(amount*taxPercent)/100; uint256 net=amount-fee;\n        _balances[from]-=amount; _balances[to]+=net;\n        if(fee>0){_balances[taxWallet]+=fee; emit Transfer(from,taxWallet,fee);}\n        emit Transfer(from,to,net);`;
+  } else {
+    txBody=`\n        _balances[from]-=amount; _balances[to]+=amount; emit Transfer(from,to,amount);`;
+  }
+
+  const mInt=c.feats.capped?`\n        require(_totalSupply+amount<=_cap,"${cn}: cap exceeded");`:'';
+
+  const mintFn=c.feats.mintable?`\n    function mint(address to, uint256 amount) external onlyOwner {\n        _mint(to,amount); emit Minted(to,amount);\n    }`:'';
+  const burnFn=c.feats.burnable?`\n    function burn(uint256 amount) external {\n        require(_balances[msg.sender]>=amount,"${cn}: insufficient");\n        _balances[msg.sender]-=amount; _totalSupply-=amount;\n        emit Transfer(msg.sender,address(0),amount); emit Burned(msg.sender,amount);\n    }`:'';
+  const pauseFn=c.feats.pausable?`\n    function paused() public view returns(bool){return _paused;}\n    function pause()   external onlyOwner{_paused=true;  emit Paused(msg.sender);}\n    function unpause() external onlyOwner{_paused=false; emit Unpaused(msg.sender);}`:'';
+  const blFn=c.feats.blacklist?`\n    function setBlacklist(address account,bool status) external onlyOwner{\n        blacklisted[account]=status; emit Blacklisted(account,status);\n    }`:'';
+  const taxFn=c.feats.taxable?`\n    function setTax(uint256 _pct,address _wallet) external onlyOwner{\n        require(_pct<=25,"${cn}: max 25%"); taxPercent=_pct; taxWallet=_wallet;\n    }`:'';
+  const capFn=c.feats.capped?`\n    function cap() public view returns(uint256){return _cap;}`:'';
+
+return `// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * @title   ${c.name} (${c.symbol})
+ * @notice  ${c.desc||'ERC-20 Token on '+c.net.name}
+ * @dev     Network   : ${c.net.name} (Chain ID ${c.net.cid})
+ *          Generator : TokenForge — Multi-Chain ERC-20
+ *          Logo IPFS : ${ipfsLogo||'not set'}
+ */
+contract ${cn} {
+
+    mapping(address=>uint256) private _balances;
+    mapping(address=>mapping(address=>uint256)) private _allowances;
+    uint256 private _totalSupply;
+    string  private _name;
+    string  private _symbol;
+    uint8   private _decimals;
+    address private _owner;
+${state}
+    event Transfer(address indexed from, address indexed to, uint256 value);
+    event Approval(address indexed owner, address indexed spender, uint256 value);
+    event OwnershipTransferred(address indexed prev, address indexed next);
+${events}
+    modifier onlyOwner(){ require(msg.sender==_owner,"${cn}: not owner"); _; }
+
+    constructor(){
+${ctor}    }
+
+    // ─── ERC-20 Standard ─────────────────────────────
+    function name()        public view returns(string memory){ return _name; }
+    function symbol()      public view returns(string memory){ return _symbol; }
+    function decimals()    public view returns(uint8)        { return _decimals; }
+    function totalSupply() public view returns(uint256)      { return _totalSupply; }
+    function balanceOf(address a) public view returns(uint256){ return _balances[a]; }
+    function transfer(address to,uint256 amt) public returns(bool){ _transfer(msg.sender,to,amt); return true; }
+    function allowance(address o,address s)   public view returns(uint256){ return _allowances[o][s]; }
+    function approve(address s,uint256 amt)   public returns(bool){ _allowances[msg.sender][s]=amt; emit Approval(msg.sender,s,amt); return true; }
+    function transferFrom(address from,address to,uint256 amt) public returns(bool){
+        uint256 a=_allowances[from][msg.sender];
+        require(a>=amt,"${cn}: allowance"); _allowances[from][msg.sender]=a-amt;
+        _transfer(from,to,amt); return true;
+    }
+
+    // ─── Ownership ───────────────────────────────────
+    function owner() public view returns(address){ return _owner; }
+    function transferOwnership(address n) public onlyOwner{
+        require(n!=address(0),"${cn}: zero address");
+        emit OwnershipTransferred(_owner,n); _owner=n;
+    }${capFn}
+
+    // ─── Internal ────────────────────────────────────
+    function _transfer(address from,address to,uint256 amount) internal {
+        require(from!=address(0)&&to!=address(0),"${cn}: zero address");
+        require(_balances[from]>=amount,"${cn}: insufficient");
+${txChk}${txBody}
+    }
+    function _mint(address to,uint256 amount) internal {${mInt}
+        _totalSupply+=amount; _balances[to]+=amount; emit Transfer(address(0),to,amount);
+    }
+
+    // ─── Optional Features ────────────────────────────
+${mintFn}
+${burnFn}
+${pauseFn}
+${blFn}
+${taxFn}
+
+    // ─── Metadata ────────────────────────────────────
+
+    /**
+     * @notice Returns all token info in one call — use for dApp integration.
+     */
+    function tokenInfo() external view returns(
+        string memory name_, string memory symbol_, uint8 decimals_,
+        uint256 totalSupply_, string memory logoURI_,
+        string memory contractURI_, string memory website_, string memory description_
+    ){
+        return(_name,_symbol,_decimals,_totalSupply,logoURI,contractURI,website,description);
+    }
+
+    /** @notice Update logo only — owner only. */
+    function setLogoURI(string memory _uri) external onlyOwner{
+        logoURI=_uri; emit MetadataUpdated(_uri,contractURI);
+    }
+
+    /** @notice Update all metadata — owner only. */
+    function setMetadata(string memory _logo,string memory _curi,string memory _web,string memory _desc) external onlyOwner{
+        logoURI=_logo; contractURI=_curi; website=_web; description=_desc;
+        emit MetadataUpdated(_logo,_curi);
+    }
+}`;
+}
+
+// ══════════════════════════════════════
+// METADATA
+// ══════════════════════════════════════
+function buildMeta(c){
+  const m={name:c.name,symbol:c.symbol,decimals:parseInt(c.decimals),
+    description:c.desc||`${c.name} token on ${c.net.name}`,image:c.logo||'',
+    network:{name:c.net.name,chainId:c.net.cid},tags:[c.net.type,'erc20']};
+  if(c.web) m.website=c.web;
+  if(c.twitter||c.tg||c.dc) m.social={};
+  if(c.twitter) m.social.twitter=c.twitter;
+  if(c.tg)      m.social.telegram=c.tg;
+  if(c.dc)      m.social.discord=c.dc;
+  return m;
+}
+
+// ══════════════════════════════════════
+// DEPLOY INFO
+// ══════════════════════════════════════
+function buildDeployInfo(c){
+  const n=c.net;
+  const rows=[
+    ['Network',n.name],['Chain ID',String(n.cid)],['Currency',n.sym],
+    ['RPC',`<span style="color:var(--cyan);font-size:10px">${n.rpc}</span>`],
+    ['Explorer',`<a href="${n.exp}" target="_blank">${n.exp}</a>`],
+    n.verify?['Verify',`<a href="${n.verify}" target="_blank">${n.verify}</a>`]:null,
+    ['Compiler','Solidity 0.8.20 (in-browser)'],
+    n.faucet?['Faucet',`<a href="${n.faucet}" target="_blank" style="color:var(--green)">${n.faucet}</a>`]:null,
+    ['Logo',c.logo?`<span style="color:var(--green)">✓ Set via IPFS</span>`:`<span style="color:var(--muted)">Not set</span>`],
+  ].filter(Boolean);
+  document.getElementById('deployInfoBody').innerHTML=rows.map(([k,v])=>
+    `<div class="dr"><div class="dk">${k}</div><div class="dv">${v}</div></div>`).join('');
+}
+
+// ══════════════════════════════════════
+// TABS
+// ══════════════════════════════════════
+function setTab(t){
+  currentTab=t;
+  ['contract','metadata','info'].forEach(x=>{ document.getElementById('tab-'+x).style.display=x===t?'block':'none'; });
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['contract','metadata','info'][i]===t));
+}
+
+// ══════════════════════════════════════
+// SOLC
+// ══════════════════════════════════════
+function loadSolc(){
+  return new Promise((res,rej)=>{
+    if(solcLoaded&&solcModule){res(solcModule);return;}
+    window.Module={onRuntimeInitialized:function(){ solcModule=window.Module; solcLoaded=true; res(solcModule); }};
+    const s=document.createElement('script');
+    s.src='https://binaries.soliditylang.org/bin/soljson-v0.8.20+commit.a1b79de6.js';
+    s.onerror=()=>rej(new Error('Failed to load Solidity compiler'));
+    document.head.appendChild(s);
+  });
+}
+
+function compileSol(source,cn){
+  const compile=solcModule.cwrap('solidity_compile','string',['string','number']);
+  const input=JSON.stringify({language:'Solidity',sources:{'token.sol':{content:source}},settings:{optimizer:{enabled:true,runs:200},outputSelection:{'*':{'*':['abi','evm.bytecode']}}}});
+  const out=JSON.parse(compile(input,0));
+  if(out.errors?.some(e=>e.severity==='error')) throw new Error(out.errors.find(e=>e.severity==='error').formattedMessage);
+  const cs=out.contracts?.['token.sol'];
+  if(!cs) throw new Error('Compilation failed');
+  const name=Object.keys(cs).find(n=>n===cn)||Object.keys(cs)[0];
+  return cs[name];
+}
+
+// ══════════════════════════════════════
+// DEPLOY
+// ══════════════════════════════════════
+async function deployToken(){
+  if(!walletAddr) return toast('Connect wallet first','err');
+  if(!selNet)     return toast('Select a network first','err');
+  if(deployed)    return;
+  const cfg=getCfg();
+  if(!cfg.name||cfg.name==='MyToken') return toast('Enter a token name','err');
+  if(!cfg.symbol||cfg.symbol==='MTK') return toast('Enter a token symbol','err');
+  if(!cfg.supply) return toast('Enter initial supply','err');
+
+  const cn=cfg.name.replace(/\s+/g,'').replace(/[^a-zA-Z0-9_]/g,'')||'MyToken';
+  const source=buildContract(cfg);
+  setDeployBtn(true,'Preparing...');
+  resetSteps();
+
+  try{
+    // Check network
+    const net=await (new ethers.BrowserProvider(window.ethereum)).getNetwork();
+    if(Number(net.chainId)!==selNet.cid){ toast('Wrong network — switch to '+selNet.name,'err'); await switchNetwork(); setDeployBtn(false,'◈ Deploy Token'); return; }
+
+    // Load compiler
+    setStep(0,'wait','Loading compiler (~7MB)...');
+    setProgress(15);
+    setDeployBtn(true,'Loading compiler...');
+    await loadSolc();
+    setStep(0,'ok','Compiler loaded ✓');
+    setProgress(30);
+    toast('Compiler ready','ok');
+
+    // Compile
+    setStep(1,'wait','Compiling...');
+    setDeployBtn(true,'Compiling...');
+    await new Promise(r=>setTimeout(r,80));
+    const compiled=compileSol(source,cn);
+    const abi=compiled.abi;
+    const bytecode='0x'+compiled.evm.bytecode.object;
+    if(!bytecode||bytecode==='0x') throw new Error('Empty bytecode — compilation failed');
+    setStep(1,'ok','Compiled ✓');
+    setProgress(55);
+    toast('Contract compiled','ok');
+
+    // Deploy
+    setStep(2,'wait','Confirm in MetaMask...');
+    setDeployBtn(true,'Waiting for MetaMask...');
+    const s=await (new ethers.BrowserProvider(window.ethereum)).getSigner();
+    const factory=new ethers.ContractFactory(abi,bytecode,s);
+    const tx=await factory.deploy();
+    setStep(2,'ok','Transaction sent ✓');
+    setProgress(75);
+    toast('Tx sent! Waiting for confirmation...','info');
+
+    // Confirm
+    setStep(3,'wait','Confirming...');
+    setDeployBtn(true,'Confirming...');
+    const receipt=await tx.waitForDeployment();
+    deployedAddr=await receipt.getAddress();
+    deployedTxHash=tx.deploymentTransaction().hash;
+
+    // Read back tokenInfo
+    let logoOnChain='';
+    try{
+      const c=new ethers.Contract(deployedAddr,['function tokenInfo() external view returns(string,string,uint8,uint256,string,string,string,string)'],s);
+      const info=await c.tokenInfo();
+      logoOnChain=info[4]||'';
+    }catch(e){}
+
+    setStep(3,'ok','Confirmed ✓');
+    setProgress(100);
+    deployed=true;
+    document.getElementById('s4').className='step done';
+
+    // Show result
+    const expUrl=`${selNet.exp}/address/${deployedAddr}`;
+    document.getElementById('rContract').innerHTML=`<a href="${expUrl}" target="_blank">${deployedAddr}</a>`;
+    document.getElementById('rTxHash').innerHTML=`<a href="${selNet.expTx}${deployedTxHash}" target="_blank">${deployedTxHash.slice(0,18)}...${deployedTxHash.slice(-6)}</a>`;
+    document.getElementById('rNetwork').textContent=`${selNet.name} (Chain ${selNet.cid})`;
+    document.getElementById('rLogoURI').textContent=logoOnChain||cfg.logo||'(not set)';
+    document.getElementById('rbox').style.display='block';
+
+    // Verify button — show if verify URL exists
+    if(!selNet.verify) document.getElementById('verifyBtn').style.display='none';
+
+    toast('🎉 '+cfg.name+' deployed! '+deployedAddr.slice(0,12)+'...','ok');
+    setDeployBtn(false,'◈ Deployed ✓');
+    document.getElementById('deployBtn').className='btn btn-ghost';
+    document.getElementById('deployBtn').disabled=true;
+
+  }catch(e){
+    const msg=e.reason||e.message||'Deployment failed';
+    toast(msg.slice(0,80),'err');
+    markStepErr();
+    setDeployBtn(false,'◈ Deploy Token');
+    document.getElementById('deployBtn').disabled=false;
+    setProgress(0);
+  }
+}
+
+// ── Post-deploy actions ──
+function openExplorer(){
+  if(deployedAddr&&selNet) window.open(`${selNet.exp}/address/${deployedAddr}`,'_blank');
+}
+
+function openVerify(){
+  if(!selNet?.verify){ toast('No verify URL for this network','err'); return; }
+  // Pre-fill address if possible
+  const url=deployedAddr ? `${selNet.verify}?a=${deployedAddr}` : selNet.verify;
+  window.open(url,'_blank');
+  toast('Opening explorer verify page...','info');
+}
+
+async function addToMetaMask(){
+  if(!deployedAddr){ toast('No contract deployed yet','err'); return; }
+  const cfg=getCfg();
+  try{
+    await window.ethereum.request({method:'wallet_watchAsset',params:{type:'ERC20',options:{address:deployedAddr,symbol:cfg.symbol.slice(0,8),decimals:parseInt(cfg.decimals),image:cfg.logo||''}}});
+    toast('Token added to MetaMask!','ok');
+  }catch(e){ toast(e.message||'Failed to add token','err'); }
+}
+
+// ══════════════════════════════════════
+// UI HELPERS
+// ══════════════════════════════════════
+function setDeployBtn(loading,label){
+  const btn=document.getElementById('deployBtn');
+  btn.disabled=loading;
+  btn.innerHTML=loading?`<span class="spin"></span>${label}`:label;
+}
+
+function setStep(i,state,msg){
+  const ic=document.getElementById('si'+i), mc=document.getElementById('sm'+i);
+  ic.className='sico '+(state==='idle'?'':state);
+  ic.innerHTML=state==='wait'?'<span class="spin"></span>':state==='ok'?'✓':state==='err'?'✕':'①②③④'[i];
+  if(mc&&msg) mc.textContent=msg;
+}
+
+function markStepErr(){
+  [0,1,2,3].forEach(i=>{ if(document.getElementById('si'+i).classList.contains('wait')) setStep(i,'err','Failed'); });
+}
+
+function resetSteps(){
+  [0,1,2,3].forEach(i=>setStep(i,'idle',''));
+  setProgress(0);
+  document.getElementById('rbox').style.display='none';
+  deployed=false; deployedAddr=null; deployedTxHash=null;
+}
+
+function resetDeploy(){
+  resetSteps();
+  document.getElementById('deployBtn').disabled=!walletAddr;
+  document.getElementById('deployBtn').className='btn btn-green';
+  document.getElementById('deployBtn').innerHTML='◈ Deploy Token';
+}
+
+function setProgress(p){ document.getElementById('progFill').style.width=p+'%'; }
+
+function setTab(t){
+  currentTab=t;
+  ['contract','metadata','info'].forEach(x=>document.getElementById('tab-'+x).style.display=x===t?'block':'none');
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['contract','metadata','info'][i]===t));
+}
+
+// ══════════════════════════════════════
+// COPY / DOWNLOAD
+// ══════════════════════════════════════
+function copyEl(id){
+  navigator.clipboard.writeText(document.getElementById(id).innerText||document.getElementById(id).textContent).then(()=>toast('Copied!','ok'));
+}
+
+function dlContract(){
+  const cfg=getCfg();
+  dl(document.getElementById('contractCode').innerText,(cfg.name.replace(/\s+/g,'')||'MyToken')+'.sol','text/plain');
+  toast('Downloaded .sol','ok');
+}
+
+function dlMeta(){
+  dl(document.getElementById('metaCode').textContent,'metadata.json','application/json');
+  toast('Downloaded metadata.json','ok');
+}
+
+async function downloadPackage(){
+  if(!selNet) return toast('Select a network first','err');
+  const cfg=getCfg();
+  const btn=document.getElementById('pkgBtn');
+  btn.disabled=true; btn.innerHTML='<span class="spin"></span> Zipping...';
+  try{
+    const cn=cfg.name.replace(/\s+/g,'')||'MyToken';
+    const solCode=document.getElementById('contractCode').innerText;
+    const metaJson=document.getElementById('metaCode').textContent;
+    const readme=`# ${cfg.name} (${cfg.symbol})\n\n## Generated by TokenForge\n\n### Network\n- ${cfg.net.name} (Chain ${cfg.net.cid})\n- Explorer: ${cfg.net.exp}\n${cfg.net.faucet?`- Faucet: ${cfg.net.faucet}`:''}\n\n### Token\n- Name: ${cfg.name}\n- Symbol: ${cfg.symbol}\n- Decimals: ${cfg.decimals}\n- Supply: ${cfg.supply}\n- Logo: ${cfg.logo||'not set'}\n\n### Features\n${Object.entries(cfg.feats).map(([k,v])=>`- ${k}: ${v?'✓':'✗'}`).join('\n')}\n\n### Deploy in Remix\n1. Upload ${cn}.sol to remix.ethereum.org\n2. Compile → 0.8.20\n3. Deploy → Injected Provider → ${cfg.net.name}\n4. Verify at ${cfg.net.verify||cfg.net.exp}\n`;
+    const hh=`require("@nomicfoundation/hardhat-toolbox");\nmodule.exports={solidity:"0.8.20",networks:{${cfg.net.id}:{url:"${cfg.net.rpc}",accounts:[process.env.PRIVATE_KEY],chainId:${cfg.net.cid}}}};`;
+    const ds=`const{ethers}=require("hardhat");\nasync function main(){\n  const T=await ethers.getContractFactory("${cn}");\n  const t=await T.deploy();\n  await t.waitForDeployment();\n  console.log("${cfg.name} deployed:",await t.getAddress());\n}\nmain().catch(e=>{console.error(e);process.exitCode=1;});`;
+    const zip=new JSZip();
+    const f=zip.folder(cn);
+    f.file(`${cn}.sol`,solCode);
+    f.file('metadata.json',metaJson);
+    f.file('README.md',readme);
+    f.file('hardhat.config.js',hh);
+    f.file('scripts/deploy.js',ds);
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download=`${cn}-package.zip`; a.click();
+    URL.revokeObjectURL(a.href);
+    toast(`Downloaded ${cn}-package.zip`,'ok');
+  }catch(e){ toast('Package error: '+e.message,'err'); }
+  finally{ btn.disabled=false; btn.innerHTML='⬇ Package .zip'; }
+}
+
+function dl(content,name,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type}));
+  a.download=name; a.click();
+}
+
+// ══════════════════════════════════════
+// SYNTAX HIGHLIGHT
+// ══════════════════════════════════════
+function hlSol(code){
+  return code.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/(\/\/.*)/g,'<span class="cm">$1</span>')
+    .replace(/\/\*[\s\S]*?\*\//g,m=>`<span class="cm">${m}</span>`)
+    .replace(/\b(pragma|import|contract|function|constructor|event|mapping|require|returns|return|override|public|external|internal|private|pure|view|payable|memory|storage|indexed|emit|address|uint256|uint8|bool|string|bytes32|is|if|else|for|while|modifier|true|false)\b/g,'<span class="kw">$1</span>')
+    .replace(/"([^"]*)"/g,'<span class="st">"$1"</span>')
+    .replace(/\b(\d+)\b/g,'<span class="nm">$1</span>');
+}
+
+// ══════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════
+function toast(msg,type='info'){
+  const c=document.getElementById('toasts');
+  const el=document.createElement('div');
+  el.className=`toast ${type}`; el.textContent=msg;
+  c.appendChild(el); setTimeout(()=>el.remove(),4500);
+}
+</script>
+</body>
+</html>
